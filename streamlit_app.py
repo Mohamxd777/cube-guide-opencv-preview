@@ -6,22 +6,19 @@ import numpy as np
 import streamlit as st
 
 from cubeguide.colors import NAMES, ORDER, classify_cube, render_face
+from cubeguide.live_ui import render_live_scanner
 from cubeguide.player import build_player
 from cubeguide.solver import solve_cube, validate_cube
 from cubeguide.vision import decode_photo, scan_face
 from cubeguide.workflow import INSTRUCTIONS, SCAN_ORDER, demo_scans
 
 st.set_page_config(page_title="Cube Guide · OpenCV", page_icon=":material/view_in_ar:", layout="wide")
-# Mirror only the displayed camera feed/photo. OpenCV still receives the
-# original image so cube facelets retain their physical left-to-right order.
-st.html("""<style>
-[data-testid="stCameraInput"] video,
-[data-testid="stCameraInput"] img { transform: scaleX(-1) !important; }
-</style>""")
 for name, default in {"scans": {}, "recognition": None, "solution": None, "scan_epoch": 0, "selected_face": "F", "workspace": "Scan"}.items():
     st.session_state.setdefault(name, default)
 if "pending_workspace" in st.session_state:
     st.session_state.workspace = st.session_state.pop("pending_workspace")
+if "pending_face" in st.session_state:
+    st.session_state.selected_face = st.session_state.pop("pending_face")
 
 
 def navigate(where):
@@ -45,7 +42,7 @@ def recognize():
 
 st.caption("CUBE GUIDE / OPENCV EDITION")
 st.title("Scan the cube. See every turn.")
-st.markdown("Python vision, automatic center references, and a fixed-view 3D solution. **No separate color-calibration step.**")
+st.markdown("Live OpenCV square-border tracking, automatic face capture, and a fixed-view 3D solution. **No separate color-calibration step.**")
 with st.container(horizontal=True):
     if st.button("Try OpenCV demo", icon=":material/play_arrow:"):
         st.session_state.scans = demo_scans()
@@ -71,18 +68,22 @@ if st.session_state.workspace == "Scan":
         st.markdown(f"**Toward camera:** {forward} center  ·  **Pointing up:** {upward} center")
         st.caption("Rotate the entire cube between scans, keeping the sticker layers unchanged. During solving, the entire cube stays still.")
         st.markdown("**How recognition works**")
-        st.markdown("OpenCV reads nine sticker samples per face. After all six scans, their center stickers automatically define the references. All 54 stickers are matched together, with nine of each color.")
+        st.markdown("Show all nine sticker squares. OpenCV outlines their borders and saves the face automatically after a steady hold. Follow the next holding instruction without pressing a shutter. The six scanned centers define the color references.")
         st.caption("Counts are a constraint, not proof of correct recognition. Review flagged stickers before solving.")
-        with st.expander("Photo alignment and detection"):
+        with st.expander("Upload alignment and detection"):
             auto = st.checkbox("Automatically detect the face outline", value=True)
             fraction = st.slider("Centered-square size when detection is off or fails", 30, 95, 72) / 100
             rotation = st.selectbox("Rotate captured photo clockwise", [0, 90, 180, 270])
             mirror = st.checkbox("Unmirror an already mirrored photo", value=False, help="Leave off for normal camera photos. Enable only if left/right are reversed in the saved photo.")
     with left:
-        source = st.segmented_control("Photo source", ["Camera", "Upload photo"], default="Camera", key="photo_source")
-        st.caption("Photos are sent to this Streamlit server for OpenCV processing. They stay in session memory and are not written to disk.")
+        source = st.segmented_control("Scan mode", ["Live camera", "Upload photo"], default="Live camera", key="photo_source")
+        st.caption("Camera frames are sent to this Streamlit server for OpenCV processing. Frames stay in session memory and are not written to disk. Audio is never requested.")
         key = f"photo_{face}_{st.session_state.scan_epoch}"
-        photo = st.camera_input("Show the full cube face and take a photo", key=key) if source == "Camera" else st.file_uploader("Upload this face", type=["jpg", "jpeg", "png"], key=key)
+        if source == "Live camera":
+            render_live_scanner()
+            photo = None
+        else:
+            photo = st.file_uploader("Upload this face", type=["jpg", "jpeg", "png"], key=key)
         if photo is not None:
             try:
                 rgb = decode_photo(photo.getvalue())

@@ -18,8 +18,10 @@ Choose **Try OpenCV demo** to try the complete workflow without a camera.
 
 ## What it does
 
-- Guides six camera photos or image uploads in the correct holding orientation.
-- Uses OpenCV to locate and straighten each face, reject poor-quality images, and read nine sticker samples.
+- Guides a continuous camera scan through all six faces, with image upload available as a fallback.
+- Detects the borders of all nine sticker squares, verifies their planar 3×3 arrangement, and draws their outlines over the mirrored live feed.
+- Automatically saves a face after a steady hold of at least 1.25 seconds and five analyzed frames. Motion, focus loss, glare or a missing square resets the hold. Previously scanned centers are blocked from filling the next face.
+- Uses OpenCV to straighten each detected face and combine sticker samples from several frames.
 - Uses the scanned centers as automatic color references, then matches all 54 stickers together. No separate calibration session, Keras, TensorFlow, pretrained model, or external API is needed.
 - Flags uncertain color matches and lets you correct stickers before solving.
 - Validates the cube, solves it in Python, and verifies every intermediate state.
@@ -27,11 +29,17 @@ Choose **Try OpenCV demo** to try the complete workflow without a camera.
 
 ## Limitations and privacy
 
-Lighting-aware recognition is not guaranteed in every environment. Glare, very dim light, mixed lighting, and changing camera white balance can still confuse colors. Check the crop and review all recognized stickers. Balanced color counts alone do not prove the scan is correct. Camera capture and move confirmation are manual; continuous video tracking is not implemented.
+Lighting-aware recognition is not guaranteed in every environment. Glare, very dim light, mixed lighting, and changing camera white balance can still confuse colors. All nine sticker borders must be visible and roughly face the camera; heavy hand occlusion, worn borders, patterned backgrounds or extreme angles can prevent detection. Review all recognized stickers. Balanced color counts alone do not prove the scan is correct. Camera face capture is automatic, while physical move confirmation remains manual.
 
-Photos are sent to the Streamlit server for OpenCV processing and kept in session memory. The application does not save photos to disk or send them to external APIs. Downloaded diagnostics include RGB samples and cube state, not photos. Only solver lookup tables are cached on disk, under `.cache/solver` by default. The first solve can take around a minute to initialize those tables.
+Camera frames are sent over the existing Streamlit connection for Python/OpenCV processing. The browser keeps at most one frame awaiting analysis and limits sending to about three frames per second; the server retains only the latest packet, a bounded window of sticker samples, and the six accepted scans in session memory. Audio is never requested. Camera tracks stop when the scanner unmounts or the user presses Stop. No video, photos or frames are written to disk or sent to external APIs. Downloaded diagnostics include RGB samples and cube state, not photos. Only solver lookup tables are cached on disk, under `.cache/solver` by default. The first solve can take around a minute to initialize those tables.
 
-The live camera and captured camera preview are mirrored horizontally. OpenCV reads the original photo orientation for correct cube sticker ordering. The optional **Unmirror an already mirrored photo** control is only for input images that are already reversed, not for this display effect.
+The live feed and detected-border overlay are mirrored horizontally. OpenCV reads the original frame orientation for correct cube sticker ordering. Upload controls for rotation and unmirroring apply only to uploaded photos.
+
+## Live scanning
+
+Choose **Live camera**, press **Start live camera**, and allow camera access. Follow the center-color and upward-facing instructions. Fit the entire face in view, keep fingers off the sticker borders, and hold still until the stability bar completes. The face saves and the next instruction appears automatically. Rotate the whole cube to show that next face, keeping layers unchanged. After all six faces, the camera stops and color review opens automatically.
+
+The live scanner uses an inline Streamlit Components v2 camera component and a Python fragment. It sends lightweight JPEG frames rather than opening a separate WebRTC connection, so no STUN/TURN server or extra video-streaming dependency is required. Analysis speed depends on your connection and server load; the browser's camera preview remains continuous between analyzed frames.
 
 ## Test
 
@@ -39,7 +47,7 @@ The live camera and captured camera preview are mirrored horizontally. OpenCV re
 python -m unittest discover -s tests -v
 ```
 
-The suite covers perspective correction, synthetic lighting changes, invalid scans, balanced color matching, native UI workflow and verified Python solving. Real-camera testing remains necessary.
+The suite covers nine-square and perspective detection, incomplete-grid rejection, temporal stability, movement/glare rejection, duplicate-face prevention, synthetic lighting changes, invalid scans, balanced color matching, native UI workflow and verified Python solving. A browser integration check also exercised one continuous synthetic camera stream through all six automatic captures, review and solving. Real-camera testing remains necessary.
 
 ## Streamlit deployment
 

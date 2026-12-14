@@ -66,12 +66,12 @@ def locate_face(rgb: np.ndarray) -> np.ndarray | None:
     return best
 
 
-def scan_face(rgb: np.ndarray, *, auto: bool = True, crop_fraction: float = .72) -> FaceScan:
+def scan_face(rgb: np.ndarray, *, auto: bool = True, crop_fraction: float = .72, corners: np.ndarray | None = None) -> FaceScan:
     if rgb.ndim != 3 or rgb.shape[2] != 3 or min(rgb.shape[:2]) < 120:
         raise ValueError("Use an RGB photo at least 120 pixels wide and high.")
     if not .3 <= crop_fraction <= .95:
         raise ValueError("Crop size must be between 30% and 95%.")
-    corners = locate_face(rgb) if auto else None
+    corners = ordered_corners(corners) if corners is not None else (locate_face(rgb) if auto else None)
     detected = corners is not None
     warnings = []
     if corners is None:
