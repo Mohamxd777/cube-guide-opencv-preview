@@ -80,6 +80,7 @@ if st.session_state.workspace == "Scan":
         st.caption("Camera frames are sent to this Streamlit server for OpenCV processing. Frames stay in session memory and are not written to disk. Audio is never requested.")
         key = f"photo_{face}_{st.session_state.scan_epoch}"
         if source == "Live camera":
+            st.caption("Border tracking: dashed orange = candidate squares; solid cyan/yellow = complete 3×3 grid. Hold steady for automatic capture.")
             render_live_scanner()
             photo = None
         else:
