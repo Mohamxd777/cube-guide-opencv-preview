@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+*.log
+preview.png
+dark-preview.png
+animation-preview.png
+.venv/
+__pycache__/
+.streamlit/secrets.toml
+.cache/
+.pytest_cache/
+opencv-preview.png

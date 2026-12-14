@@ -1,0 +1,4 @@
+streamlit==1.68.0
+opencv-python-headless==4.13.0.92
+numpy==2.3.1
+rubik-solver-py==0.1.1
