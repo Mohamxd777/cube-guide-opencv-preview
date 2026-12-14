@@ -12,6 +12,12 @@ from cubeguide.vision import decode_photo, scan_face
 from cubeguide.workflow import INSTRUCTIONS, SCAN_ORDER, demo_scans
 
 st.set_page_config(page_title="Cube Guide · OpenCV", page_icon=":material/view_in_ar:", layout="wide")
+# Mirror only the displayed camera feed/photo. OpenCV still receives the
+# original image so cube facelets retain their physical left-to-right order.
+st.html("""<style>
+[data-testid="stCameraInput"] video,
+[data-testid="stCameraInput"] img { transform: scaleX(-1) !important; }
+</style>""")
 for name, default in {"scans": {}, "recognition": None, "solution": None, "scan_epoch": 0, "selected_face": "F", "workspace": "Scan"}.items():
     st.session_state.setdefault(name, default)
 if "pending_workspace" in st.session_state:

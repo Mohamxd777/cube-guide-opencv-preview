@@ -31,6 +31,8 @@ Lighting-aware recognition is not guaranteed in every environment. Glare, very d
 
 Photos are sent to the Streamlit server for OpenCV processing and kept in session memory. The application does not save photos to disk or send them to external APIs. Downloaded diagnostics include RGB samples and cube state, not photos. Only solver lookup tables are cached on disk, under `.cache/solver` by default. The first solve can take around a minute to initialize those tables.
 
+The live camera and captured camera preview are mirrored horizontally. OpenCV reads the original photo orientation for correct cube sticker ordering. The optional **Unmirror an already mirrored photo** control is only for input images that are already reversed, not for this display effect.
+
 ## Test
 
 ```sh
