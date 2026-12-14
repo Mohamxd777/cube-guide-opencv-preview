@@ -14,6 +14,25 @@ def frame(labels="URFDLBFUR"):
 
 
 class LiveTests(unittest.TestCase):
+    def test_rounded_stickers_wide_gaps_and_dim_camera(self):
+        labels = "URFDLBFUR"
+        image = np.full((480, 640, 3), 65, np.uint8)
+        cv2.rectangle(image, (145, 65), (495, 415), (12, 12, 12), -1)
+        for i, label in enumerate(labels):
+            x, y = 160 + i % 3 * 110, 80 + i // 3 * 110
+            color = tuple(int(v * .58) for v in RGB[label])
+            cv2.rectangle(image, (x + 14, y), (x + 76, y + 90), color, -1)
+            cv2.rectangle(image, (x, y + 14), (x + 90, y + 76), color, -1)
+            for dx, dy in ((14, 14), (76, 14), (14, 76), (76, 76)):
+                cv2.circle(image, (x + dx, y + dy), 14, color, -1)
+        image = cv2.GaussianBlur(image, (5, 5), 1.1)
+        ok, jpeg = cv2.imencode('.jpg', cv2.cvtColor(image, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 65])
+        self.assertTrue(ok)
+        image = cv2.cvtColor(cv2.imdecode(jpeg, 1), cv2.COLOR_BGR2RGB)
+        grid = detect_sticker_grid(image)
+        self.assertIsNotNone(grid)
+        np.testing.assert_allclose(grid.scan.samples, np.array([RGB[f] for f in labels]) * .58, atol=8)
+
     def test_all_nine_borders_detected_and_sampled(self):
         grid = detect_sticker_grid(frame())
         self.assertIsNotNone(grid)

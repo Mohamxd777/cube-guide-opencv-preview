@@ -7,7 +7,7 @@ import streamlit as st
 import streamlit.components.v2 as components
 
 from .colors import NAMES, classify_cube
-from .live import StableFaceTracker, detect_sticker_grid
+from .live import StableFaceTracker, detect_sticker_grid, sticker_candidates
 from .vision import decode_photo
 from .workflow import INSTRUCTIONS, SCAN_ORDER
 
@@ -20,7 +20,7 @@ _CAMERA = components.component(
   <div class="controls"><button id="start" type="button">Start live camera</button><button id="stop" type="button" disabled>Stop camera</button></div>
   <progress id="stability" max="1" value="0" aria-label="Face stability"></progress>
   <p id="message" role="status" aria-live="polite">Camera is stopped.</p>
-  <p class="note">The view is mirrored. All nine square borders must be visible. Hold still until the face saves automatically.</p>
+  <p class="note">Mirrored view. Dashed orange lines show candidate borders; solid cyan/yellow lines show a detected 3×3 face. Hold still until it saves.</p>
 </section>
 """,
     css="""
@@ -73,7 +73,7 @@ export default function(component) {
   if(state.stream)state.message.textContent=feedback.message||'Looking for nine sticker squares…';
   if(state.video.videoWidth){
     const canvas=state.overlay;canvas.width=state.video.videoWidth;canvas.height=state.video.videoHeight;
-    const ctx=canvas.getContext('2d');ctx.lineWidth=3;ctx.strokeStyle=feedback.progress>=1?'#43a879':feedback.progress>0?'#f4d34d':'#64e7ed';
+    const ctx=canvas.getContext('2d');ctx.lineWidth=3;ctx.setLineDash(feedback.candidates?[7,5]:[]);ctx.strokeStyle=feedback.candidates?'#ffad55':feedback.progress>=1?'#43a879':feedback.progress>0?'#f4d34d':'#64e7ed';
     for(const square of feedback.squares||[]){ctx.beginPath();square.forEach(([x,y],i)=>i?ctx.lineTo(x*canvas.width,y*canvas.height):ctx.moveTo(x*canvas.width,y*canvas.height));ctx.closePath();ctx.stroke();}
   }
   return ()=>queueMicrotask(()=>{if(!(root.host||root).isConnected){state.stopMedia();clearInterval(state.timer);removeEventListener('pagehide',state.pagehide);instances.delete(root);}});
@@ -107,8 +107,14 @@ def render_live_scanner():
                     if not isinstance(jpeg, str) or len(jpeg) > 500_000:
                         raise ValueError("Camera frame is too large.")
                     rgb = decode_photo(base64.b64decode(jpeg, validate=True))
-                    grid = detect_sticker_grid(rgb)
+                    candidates = sticker_candidates(rgb)
+                    grid = detect_sticker_grid(rgb, candidates)
                     feedback, capture = session.live_tracker.update(grid, target=(face, epoch, packet.get("stream")), captured=session.scans, shape=rgb.shape, now=time.monotonic())
+                    if grid is None:
+                        h, w = rgb.shape[:2]
+                        feedback["candidates"] = True
+                        feedback["squares"] = [(quad / [w, h]).tolist() for _, quad, _ in candidates]
+                        feedback["message"] = f"{len(candidates)} candidate borders found. Show one complete face; move closer or tilt slightly."
                     if capture is not None:
                         session.scans[face] = capture
                         session.scan_epoch += 1
